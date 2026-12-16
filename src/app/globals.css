@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+/*
+  HeyDJ! brand tokens.
+  Neon fills stay small. Text on a solid neon fill is always --ink (#05020A).
+  Glow shadows are for at most two hero elements. No blink or pulse motion.
+*/
+:root {
+  --background: #05020a;
+  --surface: #0d0618;
+  --elevated: #170c2b;
+  --divider: #2a1a47;
+  --text-primary: #f7f3ff;
+  --text-secondary: #a99bcb;
+  --neon-pink: #ff0a8c;
+  --neon-turquoise: #00f5ff;
+  --neon-green: #39ff14;
+  --neon-purple: #c02bff;
+  --error: #ff5a1f;
+  --ink: #05020a;
+  --glow-turquoise: 0 0 28px rgba(0, 245, 255, 0.35);
+  --glow-pink: 0 0 28px rgba(255, 10, 140, 0.32);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-divider: var(--divider);
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-neon-pink: var(--neon-pink);
+  --color-neon-turquoise: var(--neon-turquoise);
+  --color-neon-green: var(--neon-green);
+  --color-neon-purple: var(--neon-purple);
+  --color-error: var(--error);
+  --color-ink: var(--ink);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --shadow-glow-turquoise: var(--glow-turquoise);
+  --shadow-glow-pink: var(--glow-pink);
+}
+
+@layer base {
+  html {
+    background: var(--background);
+    color: var(--text-primary);
+    color-scheme: dark;
+    accent-color: var(--neon-purple);
+    scrollbar-color: var(--neon-purple) var(--elevated);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--background);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--divider);
+    border: 2px solid var(--background);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--neon-purple);
+  }
+
+  body {
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--text-primary);
+    font-family: var(--font-sans), sans-serif;
+  }
+
+  ::selection {
+    background: #2a1a47;
+    color: #f7f3ff;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display), cursive;
+  }
+}
+
+@keyframes heydj-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: heydj-eq 0.85s ease-in-out infinite;
+}
+
+.eq-bar:nth-child(2) {
+  animation-duration: 0.7s;
+}
+
+.eq-bar:nth-child(3) {
+  animation-duration: 1.05s;
+}
+
+.eq-bar:nth-child(4) {
+  animation-duration: 0.78s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+}
