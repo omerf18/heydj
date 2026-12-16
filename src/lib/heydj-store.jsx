@@ -20,31 +20,20 @@ import {
   toggleUpvote as toggleUpvoteState,
 } from "./heydj-state";
 
-export const HEYDJ_STORAGE_KEY = "heydj_state";
-export const HEYDJ_CHANNEL = "heydj_sync";
 const SESSION_KEY = "heydj_session";
+const POLL_MS = 1000;
 
 const HeyDJContext = createContext(null);
 
 function readSessionId() {
   try {
-    const existing = sessionStorage.getItem(SESSION_KEY);
+    const existing = localStorage.getItem(SESSION_KEY);
     if (existing) return existing;
     const created = crypto.randomUUID();
-    sessionStorage.setItem(SESSION_KEY, created);
+    localStorage.setItem(SESSION_KEY, created);
     return created;
   } catch {
     return crypto.randomUUID();
-  }
-}
-
-function readStoredState() {
-  try {
-    const raw = localStorage.getItem(HEYDJ_STORAGE_KEY);
-    if (!raw) return null;
-    return sanitizeState(JSON.parse(raw));
-  } catch {
-    return null;
   }
 }
 
@@ -60,32 +49,9 @@ export function HeyDJProvider({ children }) {
   const catalogRef = useRef([]);
   const hydratedRef = useRef(false);
   const sessionIdRef = useRef("");
-  const clientIdRef = useRef("");
-  const channelRef = useRef(null);
+  const revisionRef = useRef(null);
+  const inflightRef = useRef(0);
   const endingRef = useRef(false);
-
-  const persist = useCallback((next) => {
-    try {
-      localStorage.setItem(
-        HEYDJ_STORAGE_KEY,
-        JSON.stringify({
-          nowPlaying: next.nowPlaying,
-          queue: next.queue,
-          poll: next.poll,
-          eventEnded: next.eventEnded,
-          heydjEffect: next.heydjEffect,
-          leaderboard: next.leaderboard,
-          requestLedger: next.requestLedger,
-        })
-      );
-    } catch {
-      /* Private mode or a full disk should not break the booth. */
-    }
-    channelRef.current?.postMessage({
-      sourceId: clientIdRef.current,
-      payload: next,
-    });
-  }, []);
 
   const syncLocalAudio = useCallback((nowPlaying) => {
     if (nowPlaying.isPlaying && nowPlaying.track) {
@@ -99,24 +65,52 @@ export function HeyDJProvider({ children }) {
     pauseTrack();
   }, []);
 
-  const commit = useCallback(
-    (next, { audio = false } = {}) => {
+  const applyServer = useCallback(
+    (body, { audio = false, force = false } = {}) => {
+      if (!body?.state || typeof body.revision !== "number") return;
+      if (!force && body.revision === revisionRef.current) return;
+      revisionRef.current = body.revision;
+      const next = sanitizeState(body.state);
+      const previous = stateRef.current;
       stateRef.current = next;
       setState(next);
-      if (hydratedRef.current) persist(next);
-      if (audio) syncLocalAudio(next.nowPlaying);
+      const samePlayback =
+        previous.nowPlaying.track?.id === next.nowPlaying.track?.id &&
+        previous.nowPlaying.isPlaying === next.nowPlaying.isPlaying;
+      if (audio) {
+        if (!samePlayback) syncLocalAudio(next.nowPlaying);
+        return;
+      }
+      const trackChanged = previous.nowPlaying.track?.id !== next.nowPlaying.track?.id;
+      if (!next.nowPlaying.isPlaying || trackChanged) pauseTrack();
     },
-    [persist, syncLocalAudio]
+    [syncLocalAudio]
   );
 
-  const applyRemote = useCallback((raw) => {
-    const next = sanitizeState(raw);
-    const previous = stateRef.current;
-    stateRef.current = next;
-    setState(next);
-    const trackChanged = previous.nowPlaying.track?.id !== next.nowPlaying.track?.id;
-    if (!next.nowPlaying.isPlaying || trackChanged) pauseTrack();
-  }, []);
+  const pushAction = useCallback(
+    async (action, payload, { audio = false } = {}) => {
+      inflightRef.current += 1;
+      try {
+        const response = await fetch("/api/event", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            sessionId: sessionIdRef.current,
+            payload: payload || {},
+          }),
+        });
+        const body = await response.json();
+        if (response.ok) applyServer(body, { audio, force: true });
+        return body?.result || { ok: response.ok };
+      } catch {
+        return { ok: false, reason: "offline" };
+      } finally {
+        inflightRef.current = Math.max(0, inflightRef.current - 1);
+      }
+    },
+    [applyServer]
+  );
 
   useEffect(() => {
     let active = true;
@@ -131,50 +125,38 @@ export function HeyDJProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const clientId = crypto.randomUUID();
-    clientIdRef.current = clientId;
     const nextSessionId = readSessionId();
     sessionIdRef.current = nextSessionId;
     setSessionId(nextSessionId);
 
-    const stored = readStoredState();
-    if (stored) {
-      stateRef.current = stored;
-      setState(stored);
-    }
+    let cancelled = false;
 
-    hydratedRef.current = true;
-    setHydrated(true);
-
-    let channel = null;
-    try {
-      channel = new BroadcastChannel(HEYDJ_CHANNEL);
-      channelRef.current = channel;
-      channel.onmessage = (event) => {
-        if (!event.data || event.data.sourceId === clientId) return;
-        applyRemote(event.data.payload);
-      };
-    } catch {
-      channel = null;
-    }
-
-    const onStorage = (event) => {
-      if (event.key !== HEYDJ_STORAGE_KEY || !event.newValue) return;
+    async function pull() {
+      if (inflightRef.current > 0) return;
       try {
-        applyRemote(JSON.parse(event.newValue));
+        const response = await fetch("/api/event", { cache: "no-store" });
+        if (!response.ok || cancelled) return;
+        const body = await response.json();
+        if (cancelled || inflightRef.current > 0) return;
+        applyServer(body);
       } catch {
-        /* Ignore a partial write from another tab. */
+        /* The next poll retries. Local actions still update this screen. */
+      } finally {
+        if (!cancelled && !hydratedRef.current) {
+          hydratedRef.current = true;
+          setHydrated(true);
+        }
       }
-    };
+    }
 
-    window.addEventListener("storage", onStorage);
+    pull();
+    const id = window.setInterval(pull, POLL_MS);
     return () => {
-      window.removeEventListener("storage", onStorage);
-      channel?.close();
-      if (channelRef.current === channel) channelRef.current = null;
+      cancelled = true;
+      window.clearInterval(id);
       pauseTrack();
     };
-  }, [applyRemote]);
+  }, [applyServer]);
 
   useEffect(() => {
     if (state.nowPlaying.isPlaying) endingRef.current = false;
@@ -184,10 +166,14 @@ export function HeyDJProvider({ children }) {
     setPreviewEndedHandler((time) => {
       if (!stateRef.current.nowPlaying.isPlaying || endingRef.current) return;
       endingRef.current = true;
-      commit(pauseAtEnd(stateRef.current, time), { audio: true });
+      const next = pauseAtEnd(stateRef.current, time);
+      stateRef.current = next;
+      setState(next);
+      pauseTrack();
+      pushAction("pauseAtEnd", { atProgress: time });
     });
     return () => setPreviewEndedHandler(null);
-  }, [commit]);
+  }, [pushAction]);
 
   useEffect(() => {
     if (!hydrated) return undefined;
@@ -200,7 +186,11 @@ export function HeyDJProvider({ children }) {
         setPlaybackDuration(clock.duration > 0 ? clock.duration : 30);
         if (clock.ended && current.isPlaying && !endingRef.current) {
           endingRef.current = true;
-          commit(pauseAtEnd(stateRef.current, clock.currentTime), { audio: true });
+          const next = pauseAtEnd(stateRef.current, clock.currentTime);
+          stateRef.current = next;
+          setState(next);
+          pauseTrack();
+          pushAction("pauseAtEnd", { atProgress: clock.currentTime });
         }
         return;
       }
@@ -215,7 +205,11 @@ export function HeyDJProvider({ children }) {
         !endingRef.current
       ) {
         endingRef.current = true;
-        commit(pauseAtEnd(stateRef.current), { audio: true });
+        const next = pauseAtEnd(stateRef.current);
+        stateRef.current = next;
+        setState(next);
+        pauseTrack();
+        pushAction("pauseAtEnd", { atProgress: progress });
       }
     };
 
@@ -229,82 +223,122 @@ export function HeyDJProvider({ children }) {
     state.nowPlaying.track,
     state.nowPlaying.anchorAt,
     state.nowPlaying.progress,
-    commit,
+    pushAction,
   ]);
 
   const actions = useMemo(
     () => ({
       requestSong(input) {
         if (!hydratedRef.current) return { ok: false, reason: "hydrating" };
-        const outcome = requestSongState(
-          stateRef.current,
-          sessionIdRef.current,
-          input || {},
-          catalogRef.current
-        );
-        if (outcome.state !== stateRef.current) commit(outcome.state);
+        const outcome = requestSongState(stateRef.current, sessionIdRef.current, input || {}, catalogRef.current);
+        if (outcome.state !== stateRef.current) {
+          stateRef.current = outcome.state;
+          setState(outcome.state);
+          pushAction("requestSong", input || {});
+        }
         return outcome.result;
       },
       toggleUpvote(requestId) {
         if (!hydratedRef.current) return;
         const next = toggleUpvoteState(stateRef.current, sessionIdRef.current, requestId);
-        if (next !== stateRef.current) commit(next);
+        if (next === stateRef.current) return;
+        stateRef.current = next;
+        setState(next);
+        pushAction("toggleUpvote", { requestId });
       },
       approveRequest(requestId) {
         if (!hydratedRef.current) return;
         const next = approveRequestState(stateRef.current, requestId);
-        if (next !== stateRef.current) commit(next);
+        if (next === stateRef.current) return;
+        stateRef.current = next;
+        setState(next);
+        pushAction("approveRequest", { requestId });
       },
       dismissRequest(requestId) {
         if (!hydratedRef.current) return;
         const next = dismissRequestState(stateRef.current, requestId);
-        if (next !== stateRef.current) commit(next);
+        if (next === stateRef.current) return;
+        stateRef.current = next;
+        setState(next);
+        pushAction("dismissRequest", { requestId });
       },
       playSongNow(trackOrId) {
         if (!hydratedRef.current) return;
         const next = playSongNowState(stateRef.current, trackOrId, catalogRef.current);
-        if (next !== stateRef.current) commit(next, { audio: true });
+        if (next === stateRef.current) return;
+        stateRef.current = next;
+        setState(next);
+        syncLocalAudio(next.nowPlaying);
+        const payload = typeof trackOrId === "string" ? { trackId: trackOrId } : { track: trackOrId };
+        pushAction("playSongNow", payload, { audio: true });
       },
       togglePlayPause() {
         if (!hydratedRef.current) return;
         const clock = stateRef.current.nowPlaying.track?.previewUrl ? readPreviewClock() : null;
         const live = clock ? clock.currentTime : getLiveProgress(stateRef.current.nowPlaying);
         const next = togglePlayPauseState(stateRef.current, live);
-        if (next !== stateRef.current) commit(next, { audio: true });
+        if (next === stateRef.current) return;
+        stateRef.current = next;
+        setState(next);
+        syncLocalAudio(next.nowPlaying);
+        pushAction("togglePlayPause", { liveProgress: live }, { audio: true });
       },
       skipNext() {
         if (!hydratedRef.current) return;
         const next = skipNextState(stateRef.current);
-        if (next !== stateRef.current) commit(next, { audio: true });
+        if (next === stateRef.current) return;
+        stateRef.current = next;
+        setState(next);
+        syncLocalAudio(next.nowPlaying);
+        pushAction("skipNext", {}, { audio: true });
       },
       startPoll(tracks) {
         if (!hydratedRef.current) return { ok: false, reason: "hydrating" };
         const outcome = startPollState(stateRef.current, tracks);
-        if (outcome.state !== stateRef.current) commit(outcome.state);
+        if (outcome.state !== stateRef.current) {
+          stateRef.current = outcome.state;
+          setState(outcome.state);
+          pushAction("startPoll", { tracks });
+        }
         return outcome.result;
       },
       castPollVote(optionIndex) {
         if (!hydratedRef.current) return { ok: false, reason: "hydrating" };
         const outcome = castPollVoteState(stateRef.current, sessionIdRef.current, optionIndex);
-        if (outcome.state !== stateRef.current) commit(outcome.state);
+        if (outcome.state !== stateRef.current) {
+          stateRef.current = outcome.state;
+          setState(outcome.state);
+          pushAction("castPollVote", { optionIndex });
+        }
         return outcome.result;
       },
       closePollAndPickWinner() {
         if (!hydratedRef.current) return { ok: false, reason: "hydrating" };
         const outcome = closePollState(stateRef.current);
-        if (outcome.state !== stateRef.current) commit(outcome.state, { audio: true });
+        if (outcome.state !== stateRef.current) {
+          stateRef.current = outcome.state;
+          setState(outcome.state);
+          syncLocalAudio(outcome.state.nowPlaying);
+          pushAction("closePollAndPickWinner", {}, { audio: true });
+        }
         return outcome.result;
       },
       endEvent() {
         if (!hydratedRef.current || stateRef.current.eventEnded) return;
-        commit({ ...stateRef.current, eventEnded: true });
+        const next = { ...stateRef.current, eventEnded: true };
+        stateRef.current = next;
+        setState(next);
+        pushAction("endEvent");
       },
       resetEvent() {
         if (!hydratedRef.current || !stateRef.current.eventEnded) return;
-        commit({ ...stateRef.current, eventEnded: false });
+        const next = { ...stateRef.current, eventEnded: false };
+        stateRef.current = next;
+        setState(next);
+        pushAction("resetEvent");
       },
     }),
-    [commit]
+    [pushAction, syncLocalAudio]
   );
 
   const value = useMemo(
@@ -323,10 +357,9 @@ export function HeyDJProvider({ children }) {
       leaderboard: state.leaderboard,
       requestLedger: state.requestLedger,
       heydjEffect: state.heydjEffect,
+      activeEffect: state.heydjEffect,
       showHeyDJEffect: Boolean(
-        state.heydjEffect?.active &&
-          sessionId &&
-          state.heydjEffect.sessionIds.includes(sessionId)
+        state.heydjEffect?.active && sessionId && state.heydjEffect.sessionIds.includes(sessionId)
       ),
       hasUpvoted(requestId) {
         const item = state.queue.find((entry) => entry.id === requestId);
