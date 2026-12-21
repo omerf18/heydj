@@ -88,6 +88,142 @@
   }
 }
 
+button,
+a,
+[role="button"] {
+  transition-property: transform, filter, box-shadow, border-color, background-color, color;
+  transition-duration: 100ms;
+  transition-timing-function: ease-out;
+}
+
+button:hover:not(:disabled),
+a:hover,
+[role="button"]:hover {
+  filter: brightness(1.08);
+}
+
+button:active:not(:disabled),
+a:active,
+[role="button"]:active {
+  transform: scale(0.95);
+}
+
+.click-ripple {
+  position: fixed;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  margin-left: -14px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: heydj-ripple 450ms ease-out forwards;
+}
+
+@keyframes heydj-ripple {
+  from {
+    transform: scale(0);
+    opacity: var(--ripple-opacity, 0.55);
+  }
+
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.heart-pop {
+  animation: heydj-heart-pop 280ms ease-out;
+}
+
+@keyframes heydj-heart-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.22);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.like-plus {
+  animation: heydj-like-plus 600ms ease-out forwards;
+}
+
+@keyframes heydj-like-plus {
+  0% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(-50%, -18px);
+    opacity: 0;
+  }
+}
+
+.poll-vote-burst {
+  border-color: #c02bff;
+  animation: heydj-poll-sweep 600ms ease-out;
+}
+
+@keyframes heydj-poll-sweep {
+  0% {
+    box-shadow: 0 0 0 0 rgba(192, 43, 255, 0);
+  }
+
+  40% {
+    box-shadow: 0 0 24px rgba(192, 43, 255, 0.7);
+  }
+
+  100% {
+    box-shadow: 0 0 12px rgba(192, 43, 255, 0.35);
+  }
+}
+
+.request-check-pulse {
+  animation: heydj-check-pulse 600ms ease-out;
+}
+
+@keyframes heydj-check-pulse {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.45;
+  }
+
+  50% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.deck-pulse {
+  animation: heydj-deck-pulse 600ms ease-out;
+}
+
+@keyframes heydj-deck-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 245, 255, 0);
+  }
+
+  40% {
+    box-shadow: 0 0 22px rgba(0, 245, 255, 0.55);
+  }
+
+  100% {
+    box-shadow: var(--glow-turquoise);
+  }
+}
+
 @keyframes heydj-eq {
   0%,
   100% {
@@ -120,5 +256,24 @@
   .eq-bar {
     animation: none;
     transform: scaleY(0.7);
+  }
+
+  button,
+  a,
+  [role="button"],
+  button:active:not(:disabled),
+  a:active,
+  [role="button"]:active {
+    transition: none;
+    transform: none;
+  }
+
+  .click-ripple,
+  .heart-pop,
+  .like-plus,
+  .poll-vote-burst,
+  .request-check-pulse,
+  .deck-pulse {
+    animation: none;
   }
 }

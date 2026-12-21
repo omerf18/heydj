@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, AudioLines, Check, ChevronUp, Search, X } from "lucide-react";
+import { ArrowUpRight, AudioLines, Check, Heart, Search, X } from "lucide-react";
 import { ArtistAlbum, CoverArt } from "@/lib/cover-art";
 import { ICON_STROKE, ui } from "@/lib/design";
 import { readGuestName } from "@/lib/guest";
@@ -11,7 +11,8 @@ import { HeyDJEffect } from "@/components/HeyDJEffect";
 import { useHeyDJ } from "@/lib/heydj-store";
 import { useSongSearch } from "@/lib/itunes-search";
 
-const TOAST_TEXT = "Your request is on its way to the DJ";
+const TOAST_TEXT = "Added to the queue!";
+const BURST_MS = 600;
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-turquoise";
 
@@ -40,6 +41,61 @@ function gridClass(count) {
   return "grid-cols-1 grid-rows-4 sm:grid-cols-2 sm:grid-rows-2";
 }
 
+function HeartLike({ item, liked, disabled, onToggle }) {
+  const [popKey, setPopKey] = useState(0);
+  const [plusOne, setPlusOne] = useState(false);
+  const plusTimer = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (plusTimer.current) window.clearTimeout(plusTimer.current);
+    };
+  }, []);
+
+  function handleClick() {
+    const liking = !liked;
+    onToggle();
+    if (!liking) return;
+    setPopKey((current) => current + 1);
+    setPlusOne(true);
+    if (plusTimer.current) window.clearTimeout(plusTimer.current);
+    plusTimer.current = window.setTimeout(() => setPlusOne(false), BURST_MS);
+  }
+
+  return (
+    <button
+      type="button"
+      data-ripple="pink"
+      data-heart-like=""
+      className={`relative mt-0.5 inline-flex shrink-0 scroll-mb-28 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-extrabold ${
+        liked
+          ? "border-neon-pink bg-surface text-neon-pink shadow-[0_0_12px_rgba(255,10,140,0.35)]"
+          : "border-divider bg-transparent text-secondary"
+      } ${focusRing}`}
+      aria-pressed={liked}
+      aria-label={`${liked ? "Unlike" : "Like"} ${item.title}`}
+      disabled={disabled}
+      onClick={handleClick}
+    >
+      <Heart
+        key={popKey}
+        size={16}
+        strokeWidth={ICON_STROKE}
+        fill={liked ? "#FF0A8C" : "none"}
+        color={liked ? "#FF0A8C" : "#A99BCB"}
+        className={liked && popKey > 0 ? "heart-pop" : ""}
+        aria-hidden="true"
+      />
+      <span className={liked ? "text-neon-pink" : "text-secondary"}>{item.upvotes}</span>
+      {plusOne ? (
+        <span className="like-plus pointer-events-none absolute -top-1 left-1/2 rounded-full border border-neon-pink bg-surface px-1.5 py-0.5 text-[10px] font-extrabold text-neon-pink">
+          +1
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 export default function PartyPage() {
   const router = useRouter();
   const {
@@ -63,9 +119,12 @@ export default function PartyPage() {
   const [dedicationNote, setDedicationNote] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
   const [pollHidden, setPollHidden] = useState(false);
+  const [voteBurst, setVoteBurst] = useState(null);
+  const [requestFlash, setRequestFlash] = useState(false);
   const searchRef = useRef(null);
   const requestButtonRef = useRef(null);
   const toastTimer = useRef(null);
+  const burstTimer = useRef(null);
 
   const trimmedQuery = query.trim();
   const { songs: remoteSongs, message: searchMessage, searching } = useSongSearch(query);
@@ -115,6 +174,7 @@ export default function PartyPage() {
   useEffect(() => {
     return () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    if (burstTimer.current) window.clearTimeout(burstTimer.current);
     };
   }, []);
 
@@ -143,8 +203,13 @@ export default function PartyPage() {
 
   function finishRequest(result) {
     if (!result?.ok) return;
-    closeDrawer();
-    showToast();
+    setRequestFlash(true);
+    if (burstTimer.current) window.clearTimeout(burstTimer.current);
+    burstTimer.current = window.setTimeout(() => {
+      setRequestFlash(false);
+      closeDrawer();
+      showToast();
+    }, BURST_MS);
   }
 
   function submitRequest(event) {
@@ -169,7 +234,13 @@ export default function PartyPage() {
 
   function voteFor(index) {
     const result = castPollVote(index);
-    if (result?.ok) setPollHidden(true);
+    if (!result?.ok) return;
+    setVoteBurst(index);
+    if (burstTimer.current) window.clearTimeout(burstTimer.current);
+    burstTimer.current = window.setTimeout(() => {
+      setPollHidden(true);
+      setVoteBurst(null);
+    }, BURST_MS);
   }
 
   if (!guestName) {
@@ -270,6 +341,8 @@ export default function PartyPage() {
                 return (
                   <li
                     key={item.id}
+                    data-song-card=""
+                    data-ripple="default"
                     className={`flex scroll-mb-28 items-start gap-3 rounded-2xl border border-divider p-3 ${
                       index % 2 === 0 ? "bg-surface" : "bg-elevated"
                     }`}
@@ -298,17 +371,12 @@ export default function PartyPage() {
                         )}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className={`${ui.upvote} mt-0.5 shrink-0 scroll-mb-28`}
-                      aria-pressed={upvoted}
-                      aria-label={`${upvoted ? "Remove upvote from" : "Upvote"} ${item.title}`}
+                    <HeartLike
+                      item={item}
+                      liked={upvoted}
                       disabled={!hydrated}
-                      onClick={() => toggleUpvote(item.id)}
-                    >
-                      <ChevronUp size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
-                      {item.upvotes}
-                    </button>
+                      onToggle={() => toggleUpvote(item.id)}
+                    />
                   </li>
                 );
               })}
@@ -324,6 +392,7 @@ export default function PartyPage() {
               ref={requestButtonRef}
               type="button"
               className={`${ui.cta} w-full ${focusRing}`}
+              data-ripple="pink"
               disabled={!hydrated}
               aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen(true)}
@@ -475,8 +544,20 @@ export default function PartyPage() {
             </div>
 
             <div className="border-t border-divider px-4 py-3">
-              <button type="submit" className={`${ui.cta} w-full disabled:opacity-40`} disabled={!canSubmit}>
-                Send Request
+              <button
+                type="submit"
+                data-ripple={requestFlash ? "green" : "pink"}
+                className={`${requestFlash ? "inline-flex w-full items-center justify-center rounded-full border border-neon-green bg-surface px-5 py-3 font-extrabold text-neon-green" : `${ui.cta} w-full`} disabled:opacity-40`}
+                disabled={!canSubmit && !requestFlash}
+              >
+                {requestFlash ? (
+                  <span className="request-check-pulse inline-flex items-center gap-2">
+                    <Check size={18} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                    Added
+                  </span>
+                ) : (
+                  "Send Request"
+                )}
               </button>
             </div>
           </form>
@@ -518,7 +599,11 @@ export default function PartyPage() {
                 <button
                   key={option.track.id}
                   type="button"
-                  className={`flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-divider bg-surface p-3 text-left disabled:opacity-100 sm:p-4 ${wide ? "sm:col-span-2" : ""} ${focusRing}`}
+                  data-poll-box=""
+                  data-ripple="purple"
+                  className={`flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border bg-surface p-3 text-left disabled:opacity-100 sm:p-4 ${
+                    voteBurst === index ? "poll-vote-burst border-neon-purple" : "border-divider"
+                  } ${wide ? "sm:col-span-2" : ""} ${focusRing}`}
                   disabled={!hydrated || hasVotedInPoll}
                   onClick={() => voteFor(index)}
                 >
@@ -531,7 +616,10 @@ export default function PartyPage() {
                   <p className="mt-3 text-xl leading-tight font-bold text-primary sm:text-2xl">{option.track.title}</p>
                   <ArtistAlbum artist={option.track.artist} album={option.track.album} />
                   <div className="mt-3 h-3 overflow-hidden rounded-full bg-elevated" aria-hidden="true">
-                    <div className="h-full rounded-full bg-neon-purple" style={{ width: `${percent}%` }} />
+                    <div
+                      className="h-full rounded-full bg-neon-purple transition-[width] duration-500 ease-out"
+                      style={{ width: `${percent}%` }}
+                    />
                   </div>
                   <p className="mt-1 text-sm font-bold text-secondary">
                     {percent}% · {option.votes} {option.votes === 1 ? "vote" : "votes"}
@@ -546,7 +634,7 @@ export default function PartyPage() {
       {toastVisible ? (
         <p
           role="status"
-          className="fixed bottom-24 left-1/2 z-40 w-[min(100%-2rem,24rem)] -translate-x-1/2 rounded-2xl border border-divider bg-elevated px-4 py-3 text-center text-sm font-bold text-primary"
+          className="fixed bottom-24 left-1/2 z-40 w-[min(100%-2rem,24rem)] -translate-x-1/2 rounded-2xl border border-neon-green bg-surface px-4 py-3 text-center text-sm font-bold text-primary"
         >
           {TOAST_TEXT}
         </p>

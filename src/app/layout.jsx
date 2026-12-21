@@ -1,4 +1,5 @@
 import { Baloo_2, Rubik } from "next/font/google";
+import { ClickFeedbackProvider } from "@/components/ClickFeedbackProvider";
 import { HeyDJProvider } from "@/lib/heydj-store";
 import "./globals.css";
 
@@ -31,7 +32,9 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" dir="ltr" className={`${baloo.variable} ${rubik.variable}`}>
       <body className="bg-background font-sans text-primary antialiased">
-        <HeyDJProvider>{children}</HeyDJProvider>
+        <HeyDJProvider>
+          <ClickFeedbackProvider>{children}</ClickFeedbackProvider>
+        </HeyDJProvider>
       </body>
     </html>
   );

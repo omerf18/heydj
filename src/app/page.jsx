@@ -53,7 +53,7 @@ export default function HomePage() {
           />
         </label>
         {error ? <p className="w-full text-left text-sm font-bold text-error">{error}</p> : null}
-        <button type="submit" className={`${ui.cta} w-full`}>
+        <button type="submit" data-ripple="pink" className={`${ui.cta} w-full`}>
           START
         </button>
       </form>

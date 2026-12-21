@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Pause, Play, Search, SkipForward, X } from "lucide-react";
 import { toTrack } from "@/lib/catalog";
@@ -55,6 +55,25 @@ export default function DjPage() {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [catalogQuery, setCatalogQuery] = useState("");
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [deckPulse, setDeckPulse] = useState(false);
+  const deckPulseTimer = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (deckPulseTimer.current) window.clearTimeout(deckPulseTimer.current);
+    };
+  }, []);
+
+  function pulseDeck() {
+    setDeckPulse(true);
+    if (deckPulseTimer.current) window.clearTimeout(deckPulseTimer.current);
+    deckPulseTimer.current = window.setTimeout(() => setDeckPulse(false), 600);
+  }
+
+  function playNow(trackOrId) {
+    playSongNow(trackOrId);
+    pulseDeck();
+  }
 
   const filledCount = draft.filter(Boolean).length;
   const draftIds = new Set(draft.filter(Boolean).map((track) => track.id));
@@ -92,6 +111,7 @@ export default function DjPage() {
 
   function endPollAndPlayWinner() {
     closePollAndPickWinner();
+    pulseDeck();
   }
 
   function handleStartPoll() {
@@ -155,7 +175,9 @@ export default function DjPage() {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <section
-            className={`${ui.heroGlow} rounded-2xl border border-neon-turquoise bg-surface p-4 md:p-5`}
+            className={`${ui.heroGlow} rounded-2xl border border-neon-turquoise bg-surface p-4 md:p-5 ${
+              deckPulse ? "deck-pulse" : ""
+            }`}
             aria-labelledby="live-deck-title"
           >
             <div className="mb-4 flex items-center gap-2 text-neon-turquoise">
@@ -210,6 +232,7 @@ export default function DjPage() {
                     className={`inline-flex h-12 w-12 items-center justify-center rounded-full bg-neon-turquoise text-ink disabled:opacity-40 ${focusRing}`}
                     aria-label={nowPlaying.isPlaying ? "Pause" : "Play"}
                     disabled={!hydrated}
+                    data-ripple="turquoise"
                     onClick={togglePlayPause}
                   >
                     {nowPlaying.isPlaying ? (
@@ -266,6 +289,7 @@ export default function DjPage() {
                   type="button"
                   className={`${ui.cta} w-full ${focusRing}`}
                   disabled={!hydrated}
+                  data-ripple="pink"
                   onClick={endPollAndPlayWinner}
                 >
                   End Poll & Pick Winner
@@ -387,7 +411,8 @@ export default function DjPage() {
                               className={`rounded-full border border-neon-turquoise px-2.5 py-1 text-xs font-bold text-neon-turquoise ${focusRing}`}
                               disabled={!hydrated}
                               aria-label={`Play Now ${track.title}`}
-                              onClick={() => playSongNow(track)}
+                              data-ripple="turquoise"
+                              onClick={() => playNow(track)}
                             >
                               Play Now
                             </button>
@@ -457,7 +482,8 @@ export default function DjPage() {
                       type="button"
                       className={`inline-flex items-center justify-center rounded-full border border-neon-turquoise px-4 py-2 text-sm font-bold text-neon-turquoise ${focusRing}`}
                       disabled={!hydrated}
-                      onClick={() => playSongNow(winner)}
+                      data-ripple="turquoise"
+                      onClick={() => playNow(winner)}
                     >
                       Play Now
                     </button>
@@ -509,7 +535,8 @@ export default function DjPage() {
                         type="button"
                         className={`rounded-full border border-neon-turquoise px-3 py-2 text-xs font-bold text-neon-turquoise ${focusRing}`}
                         disabled={!hydrated}
-                        onClick={() => playSongNow(item.id)}
+                        data-ripple="turquoise"
+                        onClick={() => playNow(item.id)}
                       >
                         Play Now
                       </button>
