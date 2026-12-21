@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, AudioLines, Check, Heart, Search, X } from "lucide-react";
+import { AudioLines, Check, Heart, Search, X } from "lucide-react";
 import { ArtistAlbum, CoverArt } from "@/lib/cover-art";
 import { ICON_STROKE, ui } from "@/lib/design";
 import { readGuestName } from "@/lib/guest";
@@ -251,19 +250,10 @@ export default function PartyPage() {
     <main className={`${ui.page} pb-32`}>
       <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-5">
         <header>
-          <div className="flex items-center justify-between gap-3">
-            <h1 className={`${ui.display} ${ui.heroGlow} w-fit rounded-2xl text-3xl leading-none font-extrabold tracking-tight sm:text-4xl`}>
-              <span className="text-neon-turquoise">Hey</span>
-              <span className="text-neon-pink">DJ!</span>
-            </h1>
-            <Link
-              href="/dj"
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-divider px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-secondary ${focusRing}`}
-            >
-              DJ Booth
-              <ArrowUpRight size={14} strokeWidth={ICON_STROKE} aria-hidden="true" />
-            </Link>
-          </div>
+          <h1 className={`${ui.display} ${ui.heroGlow} w-fit rounded-2xl text-3xl leading-none font-extrabold tracking-tight sm:text-4xl`}>
+            <span className="text-neon-turquoise">Hey</span>
+            <span className="text-neon-pink">DJ!</span>
+          </h1>
           <p className="mt-2 text-sm font-semibold text-secondary">Noa & Omer&apos;s Wedding</p>
           <p className="text-sm font-bold text-primary">{guestName}</p>
         </header>
