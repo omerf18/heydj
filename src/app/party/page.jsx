@@ -318,7 +318,7 @@ export default function PartyPage() {
 
         <section aria-labelledby="queue-title">
           <h2 id="queue-title" className="mb-3 text-base font-bold text-primary">
-            Up Next Queue
+            Guest Requests
           </h2>
           {queue.length === 0 ? (
             <p className={`${ui.surface} rounded-2xl px-4 py-6 text-sm font-semibold text-secondary`}>
