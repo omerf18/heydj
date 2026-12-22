@@ -305,24 +305,6 @@ export default function PartyPage() {
           </button>
         ) : null}
 
-        {!poll.isActive && poll.winnerTrack ? (
-          <section className="rounded-2xl border border-divider bg-elevated p-4" aria-label="Winning Track — Up Next">
-            <p className="text-xs font-bold tracking-wide text-neon-turquoise">Winning Track — Up Next</p>
-            <div className="mt-3 flex items-center gap-3">
-              <CoverArt
-                gradient={poll.winnerTrack.coverGradient}
-                coverUrl={poll.winnerTrack.coverUrl}
-                title={poll.winnerTrack.title}
-                className="h-12 w-12"
-              />
-              <div className="min-w-0">
-                <p className="leading-tight font-bold text-primary">{poll.winnerTrack.title}</p>
-                <ArtistAlbum artist={poll.winnerTrack.artist} album={poll.winnerTrack.album} />
-              </div>
-            </div>
-          </section>
-        ) : null}
-
         <section aria-labelledby="queue-title">
           <h2 id="queue-title" className="mb-3 text-base font-bold text-primary">
             Guest Requests

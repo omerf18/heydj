@@ -82,8 +82,9 @@ function sameText(left, right) {
 
 export function sortQueue(queue) {
   return [...queue].sort((left, right) => {
-    if (right.upvotes !== left.upvotes) return right.upvotes - left.upvotes;
-    return left.createdAt - right.createdAt;
+    const rightRequestedAt = Number(right.requestedAt) || Number(right.createdAt) || 0;
+    const leftRequestedAt = Number(left.requestedAt) || Number(left.createdAt) || 0;
+    return rightRequestedAt - leftRequestedAt;
   });
 }
 
@@ -128,6 +129,7 @@ function buildRequest(track, extras) {
     dedicationNote: extras.dedicationNote || "",
     requestedBy: extras.requestedBy || "",
     createdAt: extras.createdAt,
+    requestedAt: extras.requestedAt || extras.createdAt,
   };
 }
 
@@ -140,6 +142,7 @@ export function createInitialState() {
       dedicationNote: "This one is for the whole dance floor",
       requestedBy: "Maya",
       createdAt: minutesBefore(26),
+      requestedAt: minutesBefore(26),
     }),
     buildRequest(seedTrack("september"), {
       upvotes: 11,
@@ -147,6 +150,7 @@ export function createInitialState() {
       dedicationNote: "",
       requestedBy: "Daniel",
       createdAt: minutesBefore(18),
+      requestedAt: minutesBefore(18),
     }),
     buildRequest(seedTrack("dont-stop-believin"), {
       upvotes: 7,
@@ -154,6 +158,7 @@ export function createInitialState() {
       dedicationNote: "Sing it back to the couple",
       requestedBy: "Aunt Rachel",
       createdAt: minutesBefore(14),
+      requestedAt: minutesBefore(14),
     }),
     buildRequest(seedTrack("shut-up-and-dance"), {
       upvotes: 4,
@@ -161,6 +166,7 @@ export function createInitialState() {
       dedicationNote: "From table 6",
       requestedBy: "Jordan",
       createdAt: minutesBefore(9),
+      requestedAt: minutesBefore(9),
     }),
     buildRequest(seedTrack("sweet-caroline"), {
       upvotes: 2,
@@ -168,6 +174,7 @@ export function createInitialState() {
       dedicationNote: "",
       requestedBy: "Sam",
       createdAt: minutesBefore(4),
+      requestedAt: minutesBefore(4),
     }),
   ]);
 
@@ -311,6 +318,7 @@ export function requestSong(state, sessionId, input, catalog) {
   };
 
   const voters = typeof sessionId === "string" && sessionId ? [sessionId] : [];
+  const requestedAt = Date.now();
   const request = buildRequest(track, {
     upvotes: voters.length,
     upvotedBySession: voters,
@@ -318,7 +326,8 @@ export function requestSong(state, sessionId, input, catalog) {
     status: "pending",
     dedicationNote,
     requestedBy,
-    createdAt: Date.now(),
+    createdAt: requestedAt,
+    requestedAt,
   });
 
   return {
@@ -627,6 +636,7 @@ export function sanitizeState(raw) {
               dedicationNote: typeof item.dedicationNote === "string" ? item.dedicationNote : "",
               requestedBy: typeof item.requestedBy === "string" ? item.requestedBy : "",
               createdAt: Number(item.createdAt) || 0,
+              requestedAt: Number(item.requestedAt) || Number(item.createdAt) || 0,
             };
           })
           .filter(Boolean)
