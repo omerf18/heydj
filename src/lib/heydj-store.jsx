@@ -133,7 +133,10 @@ export function HeyDJProvider({ children }) {
 
   const commitRemote = useCallback(
     async (mutator, { audio = false } = {}) => {
-      if (!db) return { ok: false, reason: "offline" };
+      if (!db) {
+        console.error("HeyDJ Firebase write skipped because db is not active");
+        return { ok: false, reason: "offline" };
+      }
       const eventRef = ref(db, EVENT_PATH);
       let outcomeResult = { ok: true };
       try {
@@ -151,7 +154,8 @@ export function HeyDJProvider({ children }) {
           applyRemote(transaction.snapshot.val(), { audio });
         }
         return outcomeResult;
-      } catch {
+      } catch (error) {
+        console.error("HeyDJ Firebase write failed", error);
         return { ok: false, reason: "offline" };
       }
     },
@@ -176,6 +180,7 @@ export function HeyDJProvider({ children }) {
     setSessionId(nextSessionId);
 
     if (!db) {
+      console.error("HeyDJ Firebase sync skipped because db is not active");
       if (!hydratedRef.current) {
         hydratedRef.current = true;
         setHydrated(true);
@@ -190,7 +195,9 @@ export function HeyDJProvider({ children }) {
       eventRef,
       (snapshot) => {
         if (!snapshot.exists()) {
-          runTransaction(eventRef, (current) => current || toFirebase(createInitialState())).catch(() => {});
+          runTransaction(eventRef, (current) => current || toFirebase(createInitialState())).catch((error) => {
+            console.error("HeyDJ Firebase write failed", error);
+          });
           return;
         }
         applyRemote(snapshot.val());
@@ -199,7 +206,8 @@ export function HeyDJProvider({ children }) {
           setHydrated(true);
         }
       },
-      () => {
+      (error) => {
+        console.error("HeyDJ Firebase sync failed", error);
         if (!hydratedRef.current) {
           hydratedRef.current = true;
           setHydrated(true);
