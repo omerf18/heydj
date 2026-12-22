@@ -133,6 +133,7 @@ export function HeyDJProvider({ children }) {
 
   const commitRemote = useCallback(
     async (mutator, { audio = false } = {}) => {
+      if (!db) return { ok: false, reason: "offline" };
       const eventRef = ref(db, EVENT_PATH);
       let outcomeResult = { ok: true };
       try {
@@ -173,6 +174,16 @@ export function HeyDJProvider({ children }) {
     const nextSessionId = readSessionId();
     sessionIdRef.current = nextSessionId;
     setSessionId(nextSessionId);
+
+    if (!db) {
+      if (!hydratedRef.current) {
+        hydratedRef.current = true;
+        setHydrated(true);
+      }
+      return () => {
+        pauseTrack();
+      };
+    }
 
     const eventRef = ref(db, EVENT_PATH);
     const unsubscribe = onValue(
