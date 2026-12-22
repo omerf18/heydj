@@ -10,61 +10,111 @@ function vinylCover(from, to) {
   return `radial-gradient(circle at 50% 50%, #05020A 0 15%, transparent 16%), linear-gradient(145deg, ${from} 0%, ${to} 46%, #05020A 100%)`;
 }
 
-/** Demo floor only. The guest and DJ pickers load their list from iTunes. */
-const SEED_TRACKS = {
-  "cant-stop-the-feeling": {
-    id: "cant-stop-the-feeling",
-    title: "Can't Stop the Feeling!",
-    artist: "Justin Timberlake",
-    coverGradient: vinylCover("#FF5A1F", "#FF0A8C"),
-    bpm: 113,
-    duration: 236,
-  },
-  "uptown-funk": {
-    id: "uptown-funk",
-    title: "Uptown Funk",
-    artist: "Mark Ronson ft. Bruno Mars",
-    coverGradient: vinylCover("#FF0A8C", "#C02BFF"),
-    bpm: 115,
-    duration: 270,
-  },
-  september: {
-    id: "september",
-    title: "September",
-    artist: "Earth, Wind & Fire",
-    coverGradient: vinylCover("#00F5FF", "#C02BFF"),
-    bpm: 126,
-    duration: 215,
-  },
-  "dont-stop-believin": {
-    id: "dont-stop-believin",
-    title: "Don't Stop Believin'",
-    artist: "Journey",
-    coverGradient: vinylCover("#C02BFF", "#FF0A8C"),
-    bpm: 119,
-    duration: 251,
-  },
-  "shut-up-and-dance": {
-    id: "shut-up-and-dance",
-    title: "Shut Up and Dance",
-    artist: "Walk the Moon",
-    coverGradient: vinylCover("#39FF14", "#170C2B"),
-    bpm: 128,
-    duration: 199,
-  },
-  "sweet-caroline": {
-    id: "sweet-caroline",
-    title: "Sweet Caroline",
-    artist: "Neil Diamond",
-    coverGradient: vinylCover("#C02BFF", "#00F5FF"),
-    bpm: 126,
-    duration: 201,
-  },
+const NOW_PLAYING_SEED = {
+  id: "cant-stop-the-feeling",
+  title: "Can't Stop the Feeling!",
+  artist: "Justin Timberlake",
+  coverGradient: vinylCover("#FF5A1F", "#FF0A8C"),
+  bpm: 113,
+  duration: 236,
 };
 
-function seedTrack(id) {
-  return SEED_TRACKS[id];
-}
+const OLD_DEFAULT_SONG_IDS = new Set([
+  "uptown-funk",
+  "september",
+  "dont-stop-believin",
+  "shut-up-and-dance",
+  "sweet-caroline",
+]);
+
+const OLD_DEFAULT_SONG_TITLES = new Set([
+  "uptown funk",
+  "september",
+  "don't stop believin'",
+  "shut up and dance",
+  "sweet caroline",
+]);
+
+/** Default queue. iTunes metadata is saved here so the floor matches guest requests. */
+export const DEFAULT_SONGS = [
+  {
+    id: "1515609772",
+    title: "חגיגה",
+    artist: "Sarit Hadad",
+    album: "חגיגה",
+    coverUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b7/7d/c9/b77dc92f-4767-bab2-33c0-71eda44b4187/7290010321001.png/600x600bb.jpg",
+    previewUrl:
+      "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/90/bd/d0/90bdd092-d11b-2ddf-a725-a840e31deeb3/mzaf_8041183428157680850.plus.aac.p.m4a",
+    duration: 253,
+    bpm: 128,
+    coverGradient: CUSTOM_COVER,
+    fallbackTitle: "חגיגה",
+    fallbackArtist: "שרית חדד",
+  },
+  {
+    id: "1440769310",
+    title: "I Gotta Feeling",
+    artist: "Black Eyed Peas",
+    album: "THE E.N.D. (THE ENERGY NEVER DIES)",
+    coverUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/42/fc/47/42fc4794-3c69-8c00-e528-1c7e92b5ac93/09UMGIM13833.rgb.jpg/600x600bb.jpg",
+    previewUrl:
+      "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/88/5e/6a/885e6adb-f307-d849-a3e0-47280088b5a4/mzaf_12588254824919596992.plus.aac.p.m4a",
+    duration: 289,
+    bpm: 128,
+    coverGradient: CUSTOM_COVER,
+    fallbackTitle: "I Gotta Feeling",
+    fallbackArtist: "Black Eyed Peas",
+  },
+  {
+    id: "1333046983",
+    title: "בא לשכונה בחור חדש",
+    artist: "Axum",
+    album: "הכוכב הבא לאירוויזיון 2018 - פרק 20",
+    coverUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/43/fc/0e/43fc0ea1-5f03-8df5-d7a8-5b2c9022b802/cover.jpg/600x600bb.jpg",
+    previewUrl:
+      "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/8b/4a/29/8b4a295c-05f7-05a3-d6fd-01c2a9304722/mzaf_8454825007552339095.plus.aac.p.m4a",
+    duration: 176,
+    bpm: 118,
+    coverGradient: CUSTOM_COVER,
+    fallbackTitle: "בא לשכונה בחור חדש",
+    fallbackArtist: "אקסום",
+  },
+  {
+    id: "1447046253",
+    title: "הופה",
+    artist: "Omer Adam",
+    album: "נמס ממך",
+    coverUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/17/b1/52/17b15267-1038-df8a-6e75-27af58d5879a/Untitled.jpg/600x600bb.jpg",
+    previewUrl:
+      "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/54/93/5d/54935d33-8b4d-6016-37ad-ca3968cc6a76/mzaf_18304288442037387825.plus.aac.p.m4a",
+    duration: 183,
+    bpm: 124,
+    coverGradient: CUSTOM_COVER,
+    fallbackTitle: "הופה",
+    fallbackArtist: "עומר אדם",
+  },
+  {
+    id: "1368105802",
+    title: "I Like It",
+    artist: "Cardi B, Bad Bunny & J Balvin",
+    album: "Invasion of Privacy",
+    coverUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/ca/58/e5/ca58e5e3-acb7-8ca3-6af9-ad63af3b71f1/075679873675.jpg/600x600bb.jpg",
+    previewUrl:
+      "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/67/82/7c/67827c63-4aa2-7931-9bff-467592cd08dd/mzaf_11836739583341938706.plus.aac.p.m4a",
+    duration: 253,
+    bpm: 136,
+    coverGradient: CUSTOM_COVER,
+    fallbackTitle: "I Like It",
+    fallbackArtist: "Cardi B, Bad Bunny & J Balvin",
+  },
+];
+
+const DEFAULT_SONG_STAGGER_MINUTES = [4, 9, 14, 18, 26];
 
 function findCatalogTrack(catalog, { songId, title, artist }) {
   const list = Array.isArray(catalog) ? catalog : [];
@@ -78,6 +128,92 @@ function findCatalogTrack(catalog, { songId, title, artist }) {
 
 function sameText(left, right) {
   return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+function isOldDefaultSong(item) {
+  if (!item) return false;
+  if (OLD_DEFAULT_SONG_IDS.has(String(item.id || ""))) return true;
+  return OLD_DEFAULT_SONG_TITLES.has(String(item.title || "").trim().toLowerCase());
+}
+
+function defaultSongTrack(song) {
+  if (song?.id && song?.title && song?.coverUrl) return song;
+  return {
+    id: song?.id || `default-${song?.fallbackTitle || "song"}`,
+    title: song?.title || song?.fallbackTitle || "",
+    artist: song?.artist || song?.fallbackArtist || "",
+    album: song?.album || "",
+    coverUrl: song?.coverUrl || "",
+    previewUrl: song?.previewUrl || "",
+    duration: song?.duration,
+    bpm: song?.bpm,
+    coverGradient: song?.coverGradient || CUSTOM_COVER,
+  };
+}
+
+function buildDefaultQueue(songs = DEFAULT_SONGS) {
+  const list = Array.isArray(songs) && songs.length ? songs : DEFAULT_SONGS;
+  return sortQueue(
+    list.map((song, index) => {
+      const requestedAt = minutesBefore(DEFAULT_SONG_STAGGER_MINUTES[index] || 4 + index * 5);
+      return buildRequest(defaultSongTrack(song), {
+        upvotes: 1,
+        status: "pending",
+        dedicationNote: "",
+        requestedBy: "",
+        createdAt: requestedAt,
+        requestedAt,
+      });
+    })
+  );
+}
+
+export function queueHasOldDefaultSongs(queue) {
+  return (Array.isArray(queue) ? queue : []).some((item) => isOldDefaultSong(item));
+}
+
+export function defaultSongsNeedArtwork(queue) {
+  const list = Array.isArray(queue) ? queue : [];
+  return DEFAULT_SONGS.some((song) => {
+    const match = list.find((item) => String(item.id) === String(song.id) || sameText(item.title || "", song.title));
+    return match ? !match.coverUrl : false;
+  });
+}
+
+export function replaceOldDefaultSongs(state, songs = DEFAULT_SONGS) {
+  const defaults = buildDefaultQueue(songs);
+  const keptQueue = (state.queue || []).filter((item) => !isOldDefaultSong(item));
+  const nextQueue = [...keptQueue];
+
+  for (const song of defaults) {
+    const exists = nextQueue.some(
+      (item) => String(item.id) === String(song.id) || (sameText(item.title || "", song.title) && sameText(item.artist || "", song.artist))
+    );
+    if (!exists) nextQueue.push(song);
+    else {
+      const index = nextQueue.findIndex(
+        (item) => String(item.id) === String(song.id) || (sameText(item.title || "", song.title) && sameText(item.artist || "", song.artist))
+      );
+      if (index !== -1 && !nextQueue[index].coverUrl && song.coverUrl) {
+        nextQueue[index] = { ...nextQueue[index], ...song, upvotes: nextQueue[index].upvotes, status: nextQueue[index].status };
+      }
+    }
+  }
+
+  const keptLedger = (state.requestLedger || []).filter((item) => !isOldDefaultSong(item));
+  const nextLedger = [...keptLedger];
+  for (const song of defaults) {
+    if (!nextLedger.some((item) => String(item.id) === String(song.id))) {
+      const entry = ledgerEntryFromRequest(song);
+      if (entry) nextLedger.push(entry);
+    }
+  }
+
+  return {
+    ...state,
+    queue: sortQueue(nextQueue),
+    requestLedger: nextLedger,
+  };
 }
 
 export function sortQueue(queue) {
@@ -134,53 +270,11 @@ function buildRequest(track, extras) {
 }
 
 export function createInitialState() {
-  const nowPlayingTrack = seedTrack("cant-stop-the-feeling");
-  const queue = sortQueue([
-    buildRequest(seedTrack("uptown-funk"), {
-      upvotes: 18,
-      status: "approved",
-      dedicationNote: "This one is for the whole dance floor",
-      requestedBy: "Maya",
-      createdAt: minutesBefore(26),
-      requestedAt: minutesBefore(26),
-    }),
-    buildRequest(seedTrack("september"), {
-      upvotes: 11,
-      status: "pending",
-      dedicationNote: "",
-      requestedBy: "Daniel",
-      createdAt: minutesBefore(18),
-      requestedAt: minutesBefore(18),
-    }),
-    buildRequest(seedTrack("dont-stop-believin"), {
-      upvotes: 7,
-      status: "approved",
-      dedicationNote: "Sing it back to the couple",
-      requestedBy: "Aunt Rachel",
-      createdAt: minutesBefore(14),
-      requestedAt: minutesBefore(14),
-    }),
-    buildRequest(seedTrack("shut-up-and-dance"), {
-      upvotes: 4,
-      status: "pending",
-      dedicationNote: "From table 6",
-      requestedBy: "Jordan",
-      createdAt: minutesBefore(9),
-      requestedAt: minutesBefore(9),
-    }),
-    buildRequest(seedTrack("sweet-caroline"), {
-      upvotes: 2,
-      status: "pending",
-      dedicationNote: "",
-      requestedBy: "Sam",
-      createdAt: minutesBefore(4),
-      requestedAt: minutesBefore(4),
-    }),
-  ]);
+  const queue = buildDefaultQueue();
 
   return {
     nowPlaying: {
-      track: toTrack(nowPlayingTrack),
+      track: toTrack(NOW_PLAYING_SEED),
       isPlaying: false,
       progress: 42,
       anchorAt: SEED_ANCHOR,

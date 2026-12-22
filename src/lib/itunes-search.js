@@ -3,9 +3,18 @@
 import { useEffect, useState } from "react";
 import { CUSTOM_BPM, CUSTOM_COVER, CUSTOM_DURATION } from "./catalog";
 import { upgradeArtworkUrl } from "./cover-art";
+import { DEFAULT_SONGS } from "./heydj-state";
 
 const SEARCH_URL = "https://itunes.apple.com/search";
 const CATALOG_CACHE_KEY = "heydj_default_catalog_v3";
+
+export const DEFAULT_SONG_LOOKUPS = [
+  { query: "שרית חדד חגיגה", fallbackTitle: "חגיגה", fallbackArtist: "שרית חדד", bpm: 128, country: "IL" },
+  { query: "Black Eyed Peas I Gotta Feeling", fallbackTitle: "I Gotta Feeling", fallbackArtist: "Black Eyed Peas", bpm: 128 },
+  { query: "אקסום בא לשכונה בחור חדש", fallbackTitle: "בא לשכונה בחור חדש", fallbackArtist: "אקסום", bpm: 118, country: "IL" },
+  { query: "עומר אדם הופה", fallbackTitle: "הופה", fallbackArtist: "עומר אדם", bpm: 124, country: "IL" },
+  { query: "Cardi B Bad Bunny J Balvin I Like It", fallbackTitle: "I Like It", fallbackArtist: "Cardi B, Bad Bunny & J Balvin", bpm: 136 },
+];
 
 export const DEFAULT_PARTY_QUERIES = [
   { query: "עומר אדם ומשה פרץ היא רק רוצה לרקוד", fallbackTitle: "היא רק רוצה לרקוד", fallbackArtist: "עומר אדם ומשה פרץ", bpm: 124, country: "IL" },
@@ -102,6 +111,54 @@ function readCachedCatalog() {
   } catch {
     return null;
   }
+}
+
+function fallbackDefaultSong(entry, index) {
+  const baked = DEFAULT_SONGS[index];
+  if (baked?.coverUrl) return { ...baked };
+  return {
+    id: `default-fallback-${index}`,
+    title: entry.fallbackTitle,
+    artist: entry.fallbackArtist,
+    album: "",
+    coverUrl: "",
+    previewUrl: "",
+    duration: CUSTOM_DURATION,
+    bpm: entry.bpm,
+    coverGradient: CUSTOM_COVER,
+    fallbackTitle: entry.fallbackTitle,
+    fallbackArtist: entry.fallbackArtist,
+  };
+}
+
+async function fetchDefaultSong(entry, index) {
+  const country = entry.country ? `&country=${encodeURIComponent(entry.country)}` : "";
+  const url = `${SEARCH_URL}?term=${encodeURIComponent(entry.query)}&media=music&entity=song&limit=5${country}`;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return fallbackDefaultSong(entry, index);
+    const data = await response.json();
+    const results = Array.isArray(data?.results) ? data.results : [];
+    const match =
+      results.find((item) => item?.trackName === entry.fallbackTitle) ||
+      results.find((item) => String(item?.trackName || "").includes(entry.fallbackTitle)) ||
+      results[0];
+    const song = mapSong(match);
+    if (!song) return fallbackDefaultSong(entry, index);
+    return {
+      ...song,
+      bpm: entry.bpm,
+      fallbackTitle: entry.fallbackTitle,
+      fallbackArtist: entry.fallbackArtist,
+    };
+  } catch {
+    return fallbackDefaultSong(entry, index);
+  }
+}
+
+/** Resolve the five default queue songs from iTunes, with baked metadata as fallback. */
+export async function lookupDefaultSongs() {
+  return Promise.all(DEFAULT_SONG_LOOKUPS.map((entry, index) => fetchDefaultSong(entry, index)));
 }
 
 async function fetchPartyHit(entry, index) {

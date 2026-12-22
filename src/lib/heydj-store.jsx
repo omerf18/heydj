@@ -4,16 +4,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { onValue, ref, runTransaction } from "firebase/database";
 import { pauseTrack, playTrack, readPreviewClock, setPreviewEndedHandler } from "./audio-player";
 import { db } from "./firebase";
-import { loadDefaultITunesCatalog } from "./itunes-search";
+import { loadDefaultITunesCatalog, lookupDefaultSongs } from "./itunes-search";
 import {
   approveRequest as approveRequestState,
   castPollVote as castPollVoteState,
   closePollAndPickWinner as closePollState,
   createInitialState,
+  defaultSongsNeedArtwork,
   dismissRequest as dismissRequestState,
   getLiveProgress,
   pauseAtEnd,
   playSongNow as playSongNowState,
+  queueHasOldDefaultSongs,
+  replaceOldDefaultSongs,
   requestSong as requestSongState,
   sanitizeState,
   skipNext as skipNextState,
@@ -102,6 +105,7 @@ export function HeyDJProvider({ children }) {
   const hydratedRef = useRef(false);
   const sessionIdRef = useRef("");
   const endingRef = useRef(false);
+  const swappingDefaultsRef = useRef(false);
 
   const syncLocalAudio = useCallback((nowPlaying) => {
     if (nowPlaying.isPlaying && nowPlaying.track) {
@@ -200,10 +204,34 @@ export function HeyDJProvider({ children }) {
           });
           return;
         }
+        const remote = fromFirebase(snapshot.val());
         applyRemote(snapshot.val());
         if (!hydratedRef.current) {
           hydratedRef.current = true;
           setHydrated(true);
+        }
+        if (
+          !swappingDefaultsRef.current &&
+          (queueHasOldDefaultSongs(remote.queue) || defaultSongsNeedArtwork(remote.queue))
+        ) {
+          swappingDefaultsRef.current = true;
+          lookupDefaultSongs()
+            .then((songs) =>
+              commitRemote((current) => ({
+                state: replaceOldDefaultSongs(current, songs),
+                result: { ok: true },
+              }))
+            )
+            .catch((error) => {
+              console.error("HeyDJ Firebase write failed", error);
+              return commitRemote((current) => ({
+                state: replaceOldDefaultSongs(current),
+                result: { ok: true },
+              }));
+            })
+            .finally(() => {
+              swappingDefaultsRef.current = false;
+            });
         }
       },
       (error) => {
@@ -219,7 +247,7 @@ export function HeyDJProvider({ children }) {
       unsubscribe();
       pauseTrack();
     };
-  }, [applyRemote]);
+  }, [applyRemote, commitRemote]);
 
   useEffect(() => {
     if (state.nowPlaying.isPlaying) endingRef.current = false;
