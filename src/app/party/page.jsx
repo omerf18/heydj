@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AudioLines, Check, Heart, Search, X } from "lucide-react";
+import { AudioLines, Check, Heart, Minimize2, Search, X } from "lucide-react";
 import { ArtistAlbum, CoverArt } from "@/lib/cover-art";
 import { ICON_STROKE, ui } from "@/lib/design";
 import { readGuestName } from "@/lib/guest";
 import { HeyDJEffect } from "@/components/HeyDJEffect";
+import { leadingVoteCount, PollOptionCard } from "@/components/PollOptionCard";
 import { useHeyDJ } from "@/lib/heydj-store";
 import { useSongSearch } from "@/lib/itunes-search";
 
@@ -34,10 +35,8 @@ function sameSong(item, { id, title, artist }) {
   return item.title.trim().toLowerCase() === nextTitle && item.artist.trim().toLowerCase() === nextArtist;
 }
 
-function gridClass(count) {
-  if (count <= 2) return "grid-cols-1 grid-rows-2 sm:grid-cols-2 sm:grid-rows-1";
-  if (count === 3) return "grid-cols-1 grid-rows-3 sm:grid-cols-2 sm:grid-rows-2";
-  return "grid-cols-1 grid-rows-4 sm:grid-cols-2 sm:grid-rows-2";
+function gridClass() {
+  return "grid-cols-2";
 }
 
 function HeartLike({ item, liked, disabled, onToggle }) {
@@ -119,6 +118,7 @@ export default function PartyPage() {
   const [toastVisible, setToastVisible] = useState(false);
   const [pollHidden, setPollHidden] = useState(false);
   const [voteBurst, setVoteBurst] = useState(null);
+  const [votedIndex, setVotedIndex] = useState(null);
   const [requestFlash, setRequestFlash] = useState(false);
   const searchRef = useRef(null);
   const requestButtonRef = useRef(null);
@@ -131,6 +131,7 @@ export default function PartyPage() {
   const selectedInQueue = selected ? queue.some((item) => sameSong(item, selected)) : false;
   const canSubmit = hydrated && Boolean(selected) && !selectedInQueue;
   const totalVotes = poll.options.reduce((sum, option) => sum + option.votes, 0);
+  const leadVotes = leadingVoteCount(poll.options);
   const showPoll = poll.isActive && !pollHidden;
   const pollKey = poll.options.map((option) => option.track.id).join("|");
 
@@ -150,6 +151,8 @@ export default function PartyPage() {
 
   useEffect(() => {
     setPollHidden(false);
+    setVotedIndex(null);
+    setVoteBurst(null);
   }, [pollKey, poll.isActive]);
 
   useEffect(() => {
@@ -160,7 +163,9 @@ export default function PartyPage() {
       if (drawerOpen) searchRef.current?.focus();
     });
     const onKey = (event) => {
-      if (event.key === "Escape" && drawerOpen) setDrawerOpen(false);
+      if (event.key !== "Escape") return;
+      if (drawerOpen) setDrawerOpen(false);
+      else if (showPoll) setPollHidden(true);
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -234,10 +239,10 @@ export default function PartyPage() {
   function voteFor(index) {
     const result = castPollVote(index);
     if (!result?.ok) return;
+    setVotedIndex(index);
     setVoteBurst(index);
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     burstTimer.current = window.setTimeout(() => {
-      setPollHidden(true);
       setVoteBurst(null);
     }, BURST_MS);
   }
@@ -287,14 +292,16 @@ export default function PartyPage() {
           )}
         </section>
 
-        {poll.isActive && pollHidden && !hasVotedInPoll ? (
+        {poll.isActive && pollHidden ? (
           <button
             type="button"
             className={`rounded-2xl border border-divider bg-surface p-4 text-left ${focusRing}`}
             onClick={() => setPollHidden(false)}
           >
-            <p className="font-bold text-primary">Voting is still open.</p>
-            <p className="mt-1 text-sm font-semibold text-secondary">Open the poll and tap the song you want next.</p>
+            <p className="font-bold text-primary">The DJ poll is still live.</p>
+            <p className="mt-1 text-sm font-semibold text-secondary">
+              {hasVotedInPoll ? "Open the poll to watch the live vote." : "Open the poll and tap the song you want next."}
+            </p>
           </button>
         ) : null}
 
@@ -556,67 +563,55 @@ export default function PartyPage() {
 
       {showPoll ? (
         <div
-          className="fixed inset-0 z-50 flex flex-col bg-background"
+          className="poll-takeover fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-background px-2 py-2 sm:px-4 sm:py-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="party-poll-title"
         >
-          <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2 sm:px-6">
-            <div>
-              <p className={`${ui.display} w-fit text-2xl leading-none font-extrabold`}>
-                <span className="text-neon-turquoise">Hey</span>
-                <span className="text-neon-pink">DJ!</span>
-              </p>
-              <h2 id="party-poll-title" className="mt-3 text-xl leading-tight font-bold text-primary sm:text-2xl">
-                {poll.question}
-              </h2>
-              <p className="mt-1 text-sm font-semibold text-secondary">Tap the song you want next.</p>
+          <div className="poll-takeover-frame mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-neon-purple bg-surface">
+            <div className="flex items-start justify-between gap-3 px-3 pt-3 pb-2 sm:px-4">
+              <div className="min-w-0">
+                <p className="inline-flex items-center gap-2 rounded-full border border-neon-pink bg-elevated px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-neon-pink sm:text-xs">
+                  <span className="poll-live-dot h-2 w-2 rounded-full bg-neon-pink" aria-hidden="true" />
+                  LIVE FROM THE DJ BOOTH
+                </p>
+                <h2 id="party-poll-title" className="mt-2 text-base leading-tight font-extrabold text-primary sm:text-xl">
+                  DJ POLL — PICK THE NEXT TRACK
+                </h2>
+                <p className="mt-1 text-xs font-semibold text-secondary sm:text-sm">{poll.question}</p>
+                <p className="mt-0.5 text-xs font-semibold text-secondary">
+                  {hasVotedInPoll ? "Your vote is locked in. Watch the floor decide." : "Tap the song you want next."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={`rounded-full p-1 text-secondary ${focusRing}`}
+                aria-label="Minimize poll"
+                onClick={() => setPollHidden(true)}
+              >
+                <Minimize2 size={18} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              </button>
             </div>
-            <button
-              type="button"
-              className={`rounded-full p-1 text-secondary ${focusRing}`}
-              aria-label="Close poll"
-              onClick={() => setPollHidden(true)}
-            >
-              <X size={18} strokeWidth={ICON_STROKE} aria-hidden="true" />
-            </button>
-          </div>
-          <div className={`grid min-h-0 flex-1 gap-3 px-3 pb-3 sm:px-4 sm:pb-4 ${gridClass(poll.options.length)}`}>
-            {poll.options.map((option, index) => {
-              const percent = totalVotes === 0 ? 0 : Math.round((option.votes / totalVotes) * 100);
-              const wide = poll.options.length === 3 && index === 2;
-              return (
-                <button
-                  key={option.track.id}
-                  type="button"
-                  data-poll-box=""
-                  data-ripple="purple"
-                  className={`flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border bg-surface p-3 text-left disabled:opacity-100 sm:p-4 ${
-                    voteBurst === index ? "poll-vote-burst border-neon-purple" : "border-divider"
-                  } ${wide ? "sm:col-span-2" : ""} ${focusRing}`}
-                  disabled={!hydrated || hasVotedInPoll}
-                  onClick={() => voteFor(index)}
-                >
-                  <CoverArt
-                    gradient={option.track.coverGradient}
-                    coverUrl={option.track.coverUrl}
-                    title={option.track.title}
-                    className="min-h-24 w-full flex-1 rounded-2xl"
+            <div className={`grid min-h-0 flex-1 content-start items-start gap-2 overflow-hidden px-2 pb-2 sm:gap-3 sm:px-3 sm:pb-3 ${gridClass(poll.options.length)}`}>
+              {poll.options.map((option, index) => {
+                const percent = totalVotes === 0 ? 0 : Math.round((option.votes / totalVotes) * 100);
+                const leading = leadVotes > 0 && option.votes === leadVotes;
+                return (
+                  <PollOptionCard
+                    key={option.track.id}
+                    option={option}
+                    percent={percent}
+                    leading={leading}
+                    lockedIn={votedIndex === index}
+                    bursting={voteBurst === index}
+                    interactive
+                    disabled={!hydrated || hasVotedInPoll}
+                    onVote={() => voteFor(index)}
+                    focusRing={focusRing}
                   />
-                  <p className="mt-3 text-xl leading-tight font-bold text-primary sm:text-2xl">{option.track.title}</p>
-                  <ArtistAlbum artist={option.track.artist} album={option.track.album} />
-                  <div className="mt-3 h-3 overflow-hidden rounded-full bg-elevated" aria-hidden="true">
-                    <div
-                      className="h-full rounded-full bg-neon-purple transition-[width] duration-500 ease-out"
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-                  <p className="mt-1 text-sm font-bold text-secondary">
-                    {percent}% · {option.votes} {option.votes === 1 ? "vote" : "votes"}
-                  </p>
-                </button>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       ) : null}

@@ -166,9 +166,61 @@ a:active,
   }
 }
 
+.poll-takeover {
+  animation: heydj-poll-enter 420ms ease-out;
+}
+
+.poll-takeover-frame {
+  animation: heydj-poll-border 1.6s ease-in-out infinite;
+}
+
+.poll-live-dot {
+  animation: heydj-live-dot 1.2s ease-in-out infinite;
+}
+
+.poll-lock-in {
+  box-shadow: 0 0 18px rgba(192, 43, 255, 0.55);
+}
+
 .poll-vote-burst {
   border-color: #c02bff;
   animation: heydj-poll-sweep 600ms ease-out;
+}
+
+@keyframes heydj-poll-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes heydj-poll-border {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(192, 43, 255, 0.15);
+  }
+
+  50% {
+    box-shadow: 0 0 28px rgba(192, 43, 255, 0.55);
+  }
+}
+
+@keyframes heydj-live-dot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.35);
+    opacity: 0.7;
+  }
 }
 
 @keyframes heydj-poll-sweep {
@@ -271,6 +323,9 @@ a:active,
   .click-ripple,
   .heart-pop,
   .like-plus,
+  .poll-takeover,
+  .poll-takeover-frame,
+  .poll-live-dot,
   .poll-vote-burst,
   .request-check-pulse,
   .deck-pulse {

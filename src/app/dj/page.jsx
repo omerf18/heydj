@@ -8,6 +8,7 @@ import { ArtistAlbum, CoverArt } from "@/lib/cover-art";
 import { ICON_STROKE, ui } from "@/lib/design";
 import { useHeyDJ } from "@/lib/heydj-store";
 import { useSongSearch } from "@/lib/itunes-search";
+import { leadingVoteCount, PollOptionCard } from "@/components/PollOptionCard";
 
 const EMPTY_DRAFT = [null, null, null, null];
 const focusRing =
@@ -83,6 +84,7 @@ export default function DjPage() {
   const catalogLoading = !trimmedQuery && catalog.length === 0;
 
   const totalVotes = poll.options.reduce((sum, option) => sum + option.votes, 0);
+  const leadVotes = leadingVoteCount(poll.options);
   const winner = !poll.isActive ? poll.winnerTrack : null;
   const rankedQueue = winner ? queue.filter((item) => item.id !== winner.id) : queue;
   const duration =
@@ -266,25 +268,27 @@ export default function DjPage() {
 
             {poll.isActive ? (
               <div className="mt-4 flex flex-col gap-3">
+                <p className="inline-flex w-fit items-center gap-2 rounded-full border border-neon-pink bg-elevated px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-neon-pink">
+                  <span className="poll-live-dot h-2 w-2 rounded-full bg-neon-pink" aria-hidden="true" />
+                  LIVE FROM THE DJ BOOTH
+                </p>
                 <p className="text-base font-bold text-primary">{poll.question}</p>
-                <ul className="flex flex-col gap-3">
+                <div className="grid grid-cols-2 items-start gap-3">
                   {poll.options.map((option) => {
                     const percent = totalVotes === 0 ? 0 : Math.round((option.votes / totalVotes) * 100);
                     return (
-                      <li key={option.track.id}>
-                        <div className="mb-1 flex items-baseline justify-between gap-3">
-                          <p className="min-w-0 truncate font-bold text-primary">{option.track.title}</p>
-                          <p className="shrink-0 text-xs font-bold text-secondary">
-                            {option.votes} {option.votes === 1 ? "vote" : "votes"} · {percent}%
-                          </p>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-elevated">
-                          <div className="h-full rounded-full bg-neon-purple" style={{ width: `${percent}%` }} />
-                        </div>
-                      </li>
+                      <PollOptionCard
+                        key={option.track.id}
+                        option={option}
+                        percent={percent}
+                        leading={leadVotes > 0 && option.votes === leadVotes}
+                        lockedIn={false}
+                        bursting={false}
+                        interactive={false}
+                      />
                     );
                   })}
-                </ul>
+                </div>
                 <button
                   type="button"
                   className={`${ui.cta} w-full ${focusRing}`}

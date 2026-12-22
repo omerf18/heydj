@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { CUSTOM_BPM, CUSTOM_COVER, CUSTOM_DURATION } from "./catalog";
+import { upgradeArtworkUrl } from "./cover-art";
 
 const SEARCH_URL = "https://itunes.apple.com/search";
-const CATALOG_CACHE_KEY = "heydj_default_catalog_v2";
+const CATALOG_CACHE_KEY = "heydj_default_catalog_v3";
 
 export const DEFAULT_PARTY_QUERIES = [
   { query: "עומר אדם ומשה פרץ היא רק רוצה לרקוד", fallbackTitle: "היא רק רוצה לרקוד", fallbackArtist: "עומר אדם ומשה פרץ", bpm: 124, country: "IL" },
@@ -48,7 +49,7 @@ function mapSong(item) {
     title: item.trackName,
     artist: item.artistName || "",
     album: item.collectionName || "",
-    coverUrl: item.artworkUrl100 ? item.artworkUrl100.replace("100x100", "300x300") : "",
+    coverUrl: item.artworkUrl100 ? upgradeArtworkUrl(item.artworkUrl100) : "",
     previewUrl: item.previewUrl || "",
     duration: Math.round((item.trackTimeMillis || 30000) / 1000),
     coverGradient: CUSTOM_COVER,
@@ -81,7 +82,7 @@ function normalizeCachedTrack(item, entry) {
     title: item.title,
     artist: typeof item.artist === "string" ? item.artist : entry.fallbackArtist,
     album: typeof item.album === "string" ? item.album : "",
-    coverUrl: typeof item.coverUrl === "string" ? item.coverUrl : "",
+    coverUrl: typeof item.coverUrl === "string" ? upgradeArtworkUrl(item.coverUrl) : "",
     previewUrl: typeof item.previewUrl === "string" ? item.previewUrl : "",
     duration: Number(item.duration) > 0 ? Number(item.duration) : CUSTOM_DURATION,
     bpm: Number(item.bpm) > 0 ? Number(item.bpm) : entry.bpm,
