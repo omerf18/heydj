@@ -1,14 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ui } from "@/lib/design";
 import { saveGuestName } from "@/lib/guest";
+
+const HOME_BG = "#0d051a";
 
 export default function HomePage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtml = html.style.background;
+    const previousBody = body.style.background;
+    const previousHtmlOverflow = html.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    html.style.background = HOME_BG;
+    body.style.background = HOME_BG;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    return () => {
+      html.style.background = previousHtml;
+      body.style.background = previousBody;
+      html.style.overflow = previousHtmlOverflow;
+      body.style.overflow = previousBodyOverflow;
+    };
+  }, []);
 
   function start(event) {
     event.preventDefault();
@@ -22,8 +43,11 @@ export default function HomePage() {
   }
 
   return (
-    <main className="flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-background px-6 font-sans text-primary">
-      <form onSubmit={start} className="flex w-full max-w-sm flex-col items-center text-center">
+    <main className="home-screen flex h-[100dvh] min-h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-[#0d051a] font-sans text-primary">
+      <form
+        onSubmit={start}
+        className="flex h-full w-full max-w-sm flex-col items-center justify-center px-6 text-center"
+      >
         <div className="rounded-full border border-divider bg-surface px-8 py-4 shadow-[0_0_32px_rgba(0,245,255,0.22)]">
           <h1 className={`${ui.display} text-6xl leading-none font-extrabold tracking-tight sm:text-7xl`}>
             <span className="text-neon-turquoise">Hey</span>
@@ -35,7 +59,7 @@ export default function HomePage() {
         </p>
         <label
           htmlFor="stage-name"
-          className={`${ui.display} mt-10 text-3xl leading-tight font-extrabold text-primary sm:mt-12 sm:text-4xl`}
+          className={`${ui.display} mt-10 whitespace-nowrap text-[26px] leading-tight font-extrabold text-primary sm:mt-12 sm:text-4xl`}
         >
           Choose your stage name
         </label>

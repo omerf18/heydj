@@ -76,6 +76,12 @@
     font-family: var(--font-sans), sans-serif;
   }
 
+  html:has(.home-screen),
+  body:has(.home-screen) {
+    background: #0d051a;
+    overflow: hidden;
+  }
+
   ::selection {
     background: #2a1a47;
     color: #f7f3ff;
