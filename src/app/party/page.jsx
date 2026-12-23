@@ -11,7 +11,17 @@ import { leadingVoteCount, PollOptionCard } from "@/components/PollOptionCard";
 import { useHeyDJ } from "@/lib/heydj-store";
 import { useSongSearch } from "@/lib/itunes-search";
 
-const TOAST_TEXT = "Added to the queue!";
+const REQUEST_TOAST_MESSAGES = [
+  "Queued up!",
+  "Good vibes sent!",
+  "You got taste!",
+  "Banger alert!",
+  "Great pick!",
+];
+const TOAST_MS = 3000;
+const HIGHLIGHT_MS = 4000;
+const HIGHLIGHT_FADE_MS = 400;
+const TOAST_INDEX_KEY = "heydj_request_toast_index";
 const BURST_MS = 600;
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-turquoise";
@@ -37,6 +47,26 @@ function sameSong(item, { id, title, artist }) {
 
 function gridClass() {
   return "grid-cols-2";
+}
+
+function nextRequestToastMessage() {
+  let index = 0;
+  try {
+    index = Number(sessionStorage.getItem(TOAST_INDEX_KEY) || 0);
+  } catch {
+    index = 0;
+  }
+  const safeIndex = Number.isFinite(index) ? index : 0;
+  const message = REQUEST_TOAST_MESSAGES[safeIndex % REQUEST_TOAST_MESSAGES.length];
+  try {
+    sessionStorage.setItem(
+      TOAST_INDEX_KEY,
+      String((safeIndex + 1) % REQUEST_TOAST_MESSAGES.length)
+    );
+  } catch {
+    /* Private mode can still show this request's toast. */
+  }
+  return message;
 }
 
 function HeartLike({ item, liked, disabled, onToggle }) {
@@ -116,6 +146,9 @@ export default function PartyPage() {
   const [selected, setSelected] = useState(null);
   const [dedicationNote, setDedicationNote] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
+  const [toastMessage, setToastMessage] = useState(REQUEST_TOAST_MESSAGES[0]);
+  const [highlightedSongId, setHighlightedSongId] = useState("");
+  const [highlightLeaving, setHighlightLeaving] = useState(false);
   const [pollHidden, setPollHidden] = useState(false);
   const [voteBurst, setVoteBurst] = useState(null);
   const [votedIndex, setVotedIndex] = useState(null);
@@ -124,6 +157,8 @@ export default function PartyPage() {
   const requestButtonRef = useRef(null);
   const toastTimer = useRef(null);
   const burstTimer = useRef(null);
+  const highlightTimer = useRef(null);
+  const highlightFadeTimer = useRef(null);
 
   const trimmedQuery = query.trim();
   const { songs: remoteSongs, message: searchMessage, searching } = useSongSearch(query);
@@ -178,9 +213,22 @@ export default function PartyPage() {
   useEffect(() => {
     return () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    if (burstTimer.current) window.clearTimeout(burstTimer.current);
+      if (burstTimer.current) window.clearTimeout(burstTimer.current);
+      if (highlightTimer.current) window.clearTimeout(highlightTimer.current);
+      if (highlightFadeTimer.current) window.clearTimeout(highlightFadeTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!highlightedSongId || drawerOpen) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`guest-song-${highlightedSongId}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [highlightedSongId, queue, drawerOpen]);
 
   const drawerWasOpen = useRef(false);
   useEffect(() => {
@@ -200,19 +248,38 @@ export default function PartyPage() {
   }
 
   function showToast() {
+    setToastMessage(nextRequestToastMessage());
     setToastVisible(true);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastVisible(false), 2800);
+    toastTimer.current = window.setTimeout(() => setToastVisible(false), TOAST_MS);
+  }
+
+  function highlightRequestedSong(songId) {
+    if (!songId) return;
+    setHighlightedSongId(String(songId));
+    setHighlightLeaving(false);
+    if (highlightTimer.current) window.clearTimeout(highlightTimer.current);
+    if (highlightFadeTimer.current) window.clearTimeout(highlightFadeTimer.current);
+    highlightTimer.current = window.setTimeout(() => {
+      setHighlightLeaving(true);
+      highlightFadeTimer.current = window.setTimeout(() => {
+        setHighlightedSongId("");
+        setHighlightLeaving(false);
+      }, HIGHLIGHT_FADE_MS);
+    }, HIGHLIGHT_MS);
   }
 
   function finishRequest(result) {
     if (!result?.ok) return;
+    const songId = result.request?.id;
+    navigator.vibrate?.(30);
+    showToast();
+    highlightRequestedSong(songId);
     setRequestFlash(true);
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     burstTimer.current = window.setTimeout(() => {
       setRequestFlash(false);
       closeDrawer();
-      showToast();
     }, BURST_MS);
   }
 
@@ -317,13 +384,17 @@ export default function PartyPage() {
             <ul className="flex flex-col gap-2">
               {queue.map((item, index) => {
                 const upvoted = hasUpvoted(item.id);
+                const highlighted = String(item.id) === highlightedSongId;
                 return (
                   <li
                     key={item.id}
+                    id={`guest-song-${item.id}`}
                     data-song-card=""
                     data-ripple="default"
-                    className={`flex scroll-mb-28 items-start gap-3 rounded-2xl border border-divider p-3 ${
-                      index % 2 === 0 ? "bg-surface" : "bg-elevated"
+                    className={`flex scroll-mt-28 scroll-mb-28 items-start gap-3 rounded-2xl border p-3 ${
+                      highlighted
+                        ? `song-request-highlight ${highlightLeaving ? "song-request-highlight-leave" : ""}`
+                        : `border-divider ${index % 2 === 0 ? "bg-surface" : "bg-elevated"}`
                     }`}
                   >
                     <CoverArt
@@ -339,7 +410,7 @@ export default function PartyPage() {
                         <p className="mt-1 text-sm font-semibold text-secondary">Requested by {item.requestedBy}</p>
                       ) : null}
                       {item.dedicationNote ? <p className="mt-1 text-sm text-secondary">{item.dedicationNote}</p> : null}
-                      <div className="mt-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
                         {item.status === "approved" ? (
                           <span className={ui.badgeApproved}>
                             <Check size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
@@ -348,6 +419,15 @@ export default function PartyPage() {
                         ) : (
                           <span className={ui.badgePending}>Pending</span>
                         )}
+                        {highlighted ? (
+                          <span
+                            className={`your-request-badge inline-flex items-center rounded-full bg-neon-pink px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-ink ${
+                              highlightLeaving ? "your-request-badge-leave" : ""
+                            }`}
+                          >
+                            Your Request
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                     <HeartLike
@@ -601,9 +681,9 @@ export default function PartyPage() {
       {toastVisible ? (
         <p
           role="status"
-          className="fixed bottom-24 left-1/2 z-40 w-[min(100%-2rem,24rem)] -translate-x-1/2 rounded-2xl border border-neon-green bg-surface px-4 py-3 text-center text-sm font-bold text-primary"
+          className="request-toast fixed top-4 left-1/2 z-40 w-[min(100%-2rem,24rem)] -translate-x-1/2 rounded-2xl border border-neon-turquoise bg-surface px-4 py-3 text-center text-sm font-extrabold text-primary"
         >
-          {TOAST_TEXT}
+          {toastMessage}
         </p>
       ) : null}
 
