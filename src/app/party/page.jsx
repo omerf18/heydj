@@ -7,6 +7,7 @@ import { ArtistAlbum, CoverArt } from "@/lib/cover-art";
 import { ICON_STROKE, ui } from "@/lib/design";
 import { readGuestName } from "@/lib/guest";
 import { HeyDJEffect } from "@/components/HeyDJEffect";
+import { RequestCelebration } from "@/components/RequestCelebration";
 import { leadingVoteCount, PollOptionCard } from "@/components/PollOptionCard";
 import { useHeyDJ } from "@/lib/heydj-store";
 import { useSongSearch } from "@/lib/itunes-search";
@@ -18,7 +19,8 @@ const REQUEST_TOAST_MESSAGES = [
   "Banger alert!",
   "Great pick!",
 ];
-const TOAST_MS = 3000;
+const CELEBRATION_MS = 2500;
+const CELEBRATION_FADE_MS = 400;
 const HIGHLIGHT_MS = 4000;
 const HIGHLIGHT_FADE_MS = 400;
 const TOAST_INDEX_KEY = "heydj_request_toast_index";
@@ -145,7 +147,8 @@ export default function PartyPage() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
   const [dedicationNote, setDedicationNote] = useState("");
-  const [toastVisible, setToastVisible] = useState(false);
+  const [celebrationVisible, setCelebrationVisible] = useState(false);
+  const [celebrationLeaving, setCelebrationLeaving] = useState(false);
   const [toastMessage, setToastMessage] = useState(REQUEST_TOAST_MESSAGES[0]);
   const [highlightedSongId, setHighlightedSongId] = useState("");
   const [highlightLeaving, setHighlightLeaving] = useState(false);
@@ -156,6 +159,7 @@ export default function PartyPage() {
   const searchRef = useRef(null);
   const requestButtonRef = useRef(null);
   const toastTimer = useRef(null);
+  const celebrationFadeTimer = useRef(null);
   const burstTimer = useRef(null);
   const highlightTimer = useRef(null);
   const highlightFadeTimer = useRef(null);
@@ -213,6 +217,7 @@ export default function PartyPage() {
   useEffect(() => {
     return () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      if (celebrationFadeTimer.current) window.clearTimeout(celebrationFadeTimer.current);
       if (burstTimer.current) window.clearTimeout(burstTimer.current);
       if (highlightTimer.current) window.clearTimeout(highlightTimer.current);
       if (highlightFadeTimer.current) window.clearTimeout(highlightFadeTimer.current);
@@ -249,9 +254,17 @@ export default function PartyPage() {
 
   function showToast() {
     setToastMessage(nextRequestToastMessage());
-    setToastVisible(true);
+    setCelebrationVisible(true);
+    setCelebrationLeaving(false);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastVisible(false), TOAST_MS);
+    if (celebrationFadeTimer.current) window.clearTimeout(celebrationFadeTimer.current);
+    celebrationFadeTimer.current = window.setTimeout(() => {
+      setCelebrationLeaving(true);
+    }, CELEBRATION_MS - CELEBRATION_FADE_MS);
+    toastTimer.current = window.setTimeout(() => {
+      setCelebrationVisible(false);
+      setCelebrationLeaving(false);
+    }, CELEBRATION_MS);
   }
 
   function highlightRequestedSong(songId) {
@@ -391,7 +404,7 @@ export default function PartyPage() {
                     id={`guest-song-${item.id}`}
                     data-song-card=""
                     data-ripple="default"
-                    className={`flex scroll-mt-28 scroll-mb-28 items-start gap-3 rounded-2xl border p-3 ${
+                    className={`flex scroll-mt-6 scroll-mb-28 items-start gap-3 rounded-2xl border p-3 ${
                       highlighted
                         ? `song-request-highlight ${highlightLeaving ? "song-request-highlight-leave" : ""}`
                         : `border-divider ${index % 2 === 0 ? "bg-surface" : "bg-elevated"}`
@@ -678,14 +691,11 @@ export default function PartyPage() {
         </div>
       ) : null}
 
-      {toastVisible ? (
-        <p
-          role="status"
-          className="request-toast fixed top-4 left-1/2 z-40 w-[min(100%-2rem,24rem)] -translate-x-1/2 rounded-2xl border border-neon-turquoise bg-surface px-4 py-3 text-center text-sm font-extrabold text-primary"
-        >
-          {toastMessage}
-        </p>
-      ) : null}
+      <RequestCelebration
+        active={celebrationVisible}
+        leaving={celebrationLeaving}
+        message={toastMessage}
+      />
 
       <HeyDJEffect active={showHeyDJEffect} />
     </main>

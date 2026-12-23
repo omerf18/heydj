@@ -22,35 +22,40 @@ export default function HomePage() {
   }
 
   return (
-    <main className={`${ui.page} flex min-h-dvh items-center justify-center px-4 py-8 sm:px-6 sm:py-12`}>
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-background px-5 py-8 font-sans text-primary">
       <form
         onSubmit={start}
-        className="flex w-full max-w-sm flex-col items-center gap-6 text-center sm:max-w-md sm:gap-7"
+        className="flex w-full max-w-sm flex-col items-center rounded-3xl border border-divider bg-surface px-5 py-8 text-center shadow-[0_0_32px_rgba(0,245,255,0.14)] sm:max-w-md sm:px-8 sm:py-10"
       >
-        <h1 className={`${ui.display} ${ui.heroGlow} rounded-2xl text-5xl leading-none font-extrabold tracking-tight sm:text-6xl`}>
+        <h1
+          className={`${ui.display} ${ui.heroGlow} rounded-2xl text-6xl leading-none font-extrabold tracking-tight sm:text-7xl`}
+        >
           <span className="text-neon-turquoise">Hey</span>
           <span className="text-neon-pink">DJ!</span>
         </h1>
-        <p className={`${ui.display} text-lg font-extrabold tracking-wide text-secondary sm:text-xl`}>YOU ARE THE DJ</p>
-        <div className="flex w-full flex-col items-center gap-4">
-          <label htmlFor="stage-name" className={`${ui.display} text-3xl leading-tight font-extrabold text-primary sm:text-4xl`}>
-            Choose your stage name
-          </label>
-          <input
-            id="stage-name"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setError("");
-            }}
-            placeholder="Your name on the dance floor"
-            className="w-full rounded-xl border border-divider bg-surface px-4 py-3.5 text-center text-base font-semibold text-primary outline-none placeholder:text-secondary focus:border-neon-turquoise"
-          />
-          {error ? <p className="w-full text-center text-sm font-bold text-error">{error}</p> : null}
-          <button type="submit" data-ripple="pink" className={`${ui.cta} w-full`}>
-            START
-          </button>
-        </div>
+        <p className={`${ui.display} mt-4 text-base font-extrabold tracking-wide text-secondary sm:text-lg`}>
+          YOU ARE THE DJ
+        </p>
+        <label
+          htmlFor="stage-name"
+          className={`${ui.display} mt-8 text-3xl leading-tight font-extrabold text-primary sm:text-4xl`}
+        >
+          Choose your stage name
+        </label>
+        <input
+          id="stage-name"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            setError("");
+          }}
+          placeholder="Your name on the dance floor"
+          className="mt-5 h-14 w-full rounded-2xl border border-divider bg-elevated px-4 text-center text-base font-semibold text-primary outline-none placeholder:text-secondary focus:border-neon-turquoise"
+        />
+        {error ? <p className="mt-3 w-full text-center text-sm font-bold text-error">{error}</p> : null}
+        <button type="submit" data-ripple="pink" className={`${ui.cta} mt-4 h-14 w-full text-base`}>
+          START
+        </button>
       </form>
     </main>
   );
