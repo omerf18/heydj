@@ -48,7 +48,7 @@ export default function HomePage() {
         onSubmit={start}
         className="flex h-full w-full max-w-sm flex-col items-center justify-center px-6 text-center"
       >
-        <div className="rounded-full border border-divider bg-surface px-8 py-4 shadow-[0_0_32px_rgba(0,245,255,0.22)]">
+        <div className="flex w-full items-center justify-center rounded-full border border-divider bg-surface px-8 py-4 shadow-[0_0_32px_rgba(0,245,255,0.22)]">
           <h1 className={`${ui.display} text-6xl leading-none font-extrabold tracking-tight sm:text-7xl`}>
             <span className="text-neon-turquoise">Hey</span>
             <span className="text-neon-pink">DJ!</span>
