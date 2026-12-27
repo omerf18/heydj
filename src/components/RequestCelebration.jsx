@@ -3,7 +3,9 @@
 import { useEffect, useRef } from "react";
 
 const CONFETTI_COLORS = ["#FF0A8C", "#00F5FF", "#C02BFF", "#39FF14", "#FF4FD8", "#F7F3FF"];
-const CONFETTI_MS = 2500;
+const CONFETTI_MS = 4500;
+const CONFETTI_FADE_START_MS = 3200;
+const CONFETTI_FADE_MS = 1300;
 
 function rand(min, max) {
   return min + Math.random() * (max - min);
@@ -15,7 +17,7 @@ function makePiece(width, height, fromLeft) {
     x: fromLeft ? rand(0, width * 0.14) : rand(width * 0.86, width),
     y: height + rand(0, 18),
     vx: (fromLeft ? 1 : -1) * rand(5.2, 12.4) + rand(-1.8, 1.8),
-    vy: -rand(12.5, 19.5),
+    vy: -rand(10.4, 16.2),
     w: streamer ? rand(2.4, 4.2) : rand(7, 12),
     h: streamer ? rand(16, 30) : rand(8, 14),
     rot: rand(0, Math.PI * 2),
@@ -26,7 +28,7 @@ function makePiece(width, height, fromLeft) {
     swaySpeed: rand(0.07, 0.16),
     flutter: rand(0.7, 1.8),
     drag: rand(0.984, 0.993),
-    gravity: rand(0.17, 0.27),
+    gravity: rand(0.11, 0.18),
     color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
   };
 }
@@ -64,7 +66,10 @@ export function RequestCelebration({ active, leaving, message }) {
 
     const tick = (now) => {
       const elapsed = now - started;
-      const fade = elapsed < 1600 ? 1 : Math.max(0, 1 - (elapsed - 1600) / 900);
+      const fade =
+        elapsed < CONFETTI_FADE_START_MS
+          ? 1
+          : Math.max(0, 1 - (elapsed - CONFETTI_FADE_START_MS) / CONFETTI_FADE_MS);
       const width = window.innerWidth;
       const height = window.innerHeight;
       ctx.clearRect(0, 0, width, height);

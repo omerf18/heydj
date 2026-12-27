@@ -19,8 +19,9 @@ const REQUEST_TOAST_MESSAGES = [
   "Banger alert!",
   "Great pick!",
 ];
-const CELEBRATION_MS = 2500;
-const CELEBRATION_FADE_MS = 400;
+const CELEBRATION_MS = 4000;
+const CELEBRATION_FADE_MS = 450;
+const CONFETTI_MS = 4500;
 const HIGHLIGHT_MS = 4000;
 const HIGHLIGHT_FADE_MS = 400;
 const TOAST_INDEX_KEY = "heydj_request_toast_index";
@@ -264,7 +265,7 @@ export default function PartyPage() {
     toastTimer.current = window.setTimeout(() => {
       setCelebrationVisible(false);
       setCelebrationLeaving(false);
-    }, CELEBRATION_MS);
+    }, CONFETTI_MS);
   }
 
   function highlightRequestedSong(songId) {
