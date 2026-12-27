@@ -498,16 +498,14 @@ export function playSongNow(state, trackOrId, catalog) {
     title: track.title,
     artist: track.artist,
   });
-  const upvoterIds = sessionList(queueItem?.upvoterIds, queueItem?.upvotedBySession);
   const sameTrack = state.nowPlaying.track?.id === track.id;
-  const kept =
+  const heydjEffect =
     sameTrack && state.heydjEffect?.active && state.heydjEffect.trackId === track.id
-      ? sessionList(state.heydjEffect.sessionIds)
-      : [];
-  const heydjEffect = sameTrack
-    ? effectForSessions([...kept, ...upvoterIds], track.id)
-    : upvoterIds.length
-      ? effectForSessions(upvoterIds, track.id)
+      ? {
+          active: true,
+          sessionIds: sessionList(state.heydjEffect.sessionIds),
+          trackId: state.heydjEffect.trackId,
+        }
       : { ...IDLE_EFFECT };
 
   return {

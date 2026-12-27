@@ -102,6 +102,11 @@ a,
   transition-timing-function: ease-out;
 }
 
+button.home-start {
+  transition-property: all;
+  transition-duration: 200ms;
+}
+
 button:hover:not(:disabled),
 a:hover,
 [role="button"]:hover {
